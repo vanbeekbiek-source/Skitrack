@@ -72,6 +72,7 @@ setInterval(() => { if (dirty) { dirty = false; fs.writeFile(DATA, JSON.stringif
 
 const subs = new Map(); // groepscode -> Set van sockets
 const json = (res, code, o) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(o)); };
+const sendFile = (res, f) => { const st = fs.createReadStream(f); st.on('error', () => { if (!res.headersSent) res.writeHead(404); res.end(); }); st.pipe(res); };
 const readBody = req => new Promise(r => {
   let b = ''; req.on('data', c => { b += c; if (b.length > 1e5) req.destroy(); });
   req.on('end', () => { try { r(JSON.parse(b || '{}')); } catch { r({}); } });
@@ -96,16 +97,16 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'), p = url.pathname;
   try {
     if (req.method === 'GET' && (p === '/' || p === '/SkiTrack-Pro.html')) {
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return fs.createReadStream(HTML).pipe(res);
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return sendFile(res, HTML);
     }
     const ST = { '/manifest.webmanifest': 'application/manifest+json', '/sw.js': 'text/javascript', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png', '/apple-touch-icon.png': 'image/png' };
-    if (req.method === 'GET' && ST[p]) { res.writeHead(200, { 'content-type': ST[p], 'cache-control': 'no-cache' }); return fs.createReadStream(path.join(__dirname, p.slice(1))).pipe(res); }
+    if (req.method === 'GET' && ST[p]) { res.writeHead(200, { 'content-type': ST[p], 'cache-control': 'no-cache' }); return sendFile(res, path.join(__dirname, p.slice(1))); }
     if (p === '/.well-known/apple-developer-domain-association.txt' && req.method === 'GET') {
       const f = path.join(__dirname, 'apple-developer-domain-association.txt');
-      if (fs.existsSync(f)) { res.writeHead(200, { 'content-type': 'text/plain' }); return fs.createReadStream(f).pipe(res); }
+      if (fs.existsSync(f)) { res.writeHead(200, { 'content-type': 'text/plain' }); return sendFile(res, f); }
     }
     if (p === '/download/SkiTrack-Pro.html' && req.method === 'GET') {
-      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-disposition': 'attachment; filename="SkiTrack-Pro.html"' }); return fs.createReadStream(HTML).pipe(res);
+      res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-disposition': 'attachment; filename="SkiTrack-Pro.html"' }); return sendFile(res, HTML);
     }
     if (p === '/setup' && req.method === 'GET') {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
@@ -249,7 +250,9 @@ function addMessage(g, uid, name, text) {
 }
 
 const wss = new WebSocketServer({ server, path: '/ws' });
+wss.on('error', () => {});
 wss.on('connection', ws => {
+  ws.on('error', () => {});
   ws.codes = new Set(); ws.alive = true; ws.on('pong', () => { ws.alive = true; });
   ws.on('message', raw => {
     let d; try { d = JSON.parse(raw); } catch { return; }
