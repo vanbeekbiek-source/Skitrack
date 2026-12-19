@@ -117,7 +117,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return fs.createReadStream(HTML).pipe(res);
     }
     const ST = { '/manifest.webmanifest': 'application/manifest+json', '/sw.js': 'text/javascript', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png', '/apple-touch-icon.png': 'image/png' };
-    if (req.method === 'GET' && ST[p]) { res.writeHead(200, { 'content-type': ST[p], 'cache-control': 'no-cache' }); return fs.createReadStream(path.join(__dirname, p.slice(1))).pipe(res); }
+    if (req.method === 'GET' && ST[p]) { if (!fs.existsSync(path.join(__dirname, p.slice(1)))) { res.writeHead(404); return res.end('Not found'); } res.writeHead(200, { 'content-type': ST[p], 'cache-control': 'no-cache' }); return fs.createReadStream(path.join(__dirname, p.slice(1))).pipe(res); }
     if (p === '/.well-known/apple-developer-domain-association.txt' && req.method === 'GET') {
       const f = path.join(__dirname, 'apple-developer-domain-association.txt');
       if (fs.existsSync(f)) { res.writeHead(200, { 'content-type': 'text/plain' }); return fs.createReadStream(f).pipe(res); }
