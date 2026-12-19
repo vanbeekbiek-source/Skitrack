@@ -110,10 +110,12 @@ function member(g, uid, name, mode) {
 function send(ws, o) { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function broadcast(code, o, except) { for (const ws of subs.get(code) || []) if (ws !== except) send(ws, o); }
 
+process.on('uncaughtException', e => console.error('uncaught', e));
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x'), p = url.pathname;
   try {
     if (req.method === 'GET' && (p === '/' || p === '/SkiTrack-Pro.html')) {
+      if (!fs.existsSync(HTML)) { res.writeHead(404); return res.end('Not found'); }
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); return fs.createReadStream(HTML).pipe(res);
     }
     const ST = { '/manifest.webmanifest': 'application/manifest+json', '/sw.js': 'text/javascript', '/icon-192.png': 'image/png', '/icon-512.png': 'image/png', '/apple-touch-icon.png': 'image/png' };
